@@ -1,0 +1,121 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CandidateStatus {
+  NEW
+  SHORTLISTED
+  INTERVIEW_INVITED
+  TEST_SENT
+  HIRED
+  REJECTED
+}
+
+enum CandidateActivityType {
+  STATUS_CHANGED
+  INTERVIEW_EMAIL_SENT
+  TEST_EMAIL_SENT
+  REJECTION_EMAIL_SENT
+}
+
+model Job {
+  id          String      @id @default(uuid())
+  title       String
+  description String      @db.Text
+  requirements String?    @db.Text
+  createdAt   DateTime    @default(now())
+  candidates  Candidate[]
+  applications JobApplication[]
+}
+
+model JobApplication {
+  id        String   @id @default(uuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  name      String
+  email     String
+  fileName  String
+  fileKey   String
+  rawText   String   @db.Text
+  consentAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  candidate Candidate?
+
+  @@index([jobId])
+}
+
+model Candidate {
+  id         String   @id @default(uuid())
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicationId String? @unique
+  application JobApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  fileName   String
+  fileKey    String // S3 object key of the original PDF
+  rawText    String   @db.Text
+
+  // AI-extracted structured profile (filled on upload)
+  name       String?
+  email      String?
+  skills     String[] @default([])
+  yearsExp   Float?
+  education  String?
+
+  // AI scoring vs the job description (filled by "Run analysis")
+  score      Int? // 0–100
+  summary    String?
+  strengths  String[] @default([])
+  gaps       String[] @default([])
+  status     CandidateStatus @default(NEW)
+
+  // Semantic search over CVs (raw SQL — same pattern as DocMind)
+  embedding  Unsupported("vector(768)")?
+
+  createdAt  DateTime @default(now())
+  activities CandidateActivity[]
+
+  @@index([jobId])
+}
+
+model CandidateActivity {
+  id          String               @id @default(uuid())
+  candidateId String
+  candidate   Candidate            @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  type        CandidateActivityType
+  fromStatus  CandidateStatus?
+  toStatus    CandidateStatus?
+  recipient   String?
+  subject     String?
+  body        String?              @db.Text
+  link        String?
+  createdAt   DateTime             @default(now())
+
+  @@index([candidateId, createdAt])
+}
+
+model RecruiterUser {
+  id           String             @id @default(uuid())
+  email        String             @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime           @default(now())
+  sessions     RecruiterSession[]
+}
+
+model RecruiterSession {
+  id        String       @id @default(uuid())
+  tokenHash String       @unique
+  userId    String
+  user      RecruiterUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime     @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}

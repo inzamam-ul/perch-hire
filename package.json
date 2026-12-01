@@ -1,0 +1,37 @@
+{
+  "name": "perch-hire",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI resume screening — upload CVs, extract structured profiles, score candidates against the job description and rank them. Next.js 16 + Prisma 7 + PostgreSQL (pgvector) + S3-compatible storage. Works with Ollama (free) or Gemini (free tier).",
+  "scripts": {
+    "dev": "next dev -p 3200",
+    "build": "prisma generate && next build",
+    "start": "next start -p 3200",
+    "db:up": "docker compose up -d",
+    "db:migrate": "prisma migrate deploy",
+    "db:generate": "prisma generate",
+    "db:seed": "node prisma/seed.mjs",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
+    "next": "^16.5.0",
+    "openai": "^6.49.0",
+    "pdf-parse": "^2.4.5",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "resend": "^6.42.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "prisma": "^7.10.1",
+    "typescript": "^6.0.3"
+  }
+}
