@@ -62,12 +62,13 @@ export interface BulkUpdateResult {
   candidates: Array<{ id: string; name: string | null; fileName: string; fromStatus: CandidateStatus }>;
 }
 
-export type BulkUpdateOutcome = BulkUpdateResult | { error: 'job_not_found' };
+export type BulkUpdateOutcome = BulkUpdateResult | { error: 'job_not_found' | 'needs_filter' };
 
 /**
  * Move a filtered batch of candidates to a new hiring stage.
- * At least one of minScore / jobTitle / candidateNames is required (enforced by the caller)
- * so updates always stay targeted. Each change writes a STATUS_CHANGED activity row.
+ * At least one of minScore / jobTitle / candidateNames is required — enforced here
+ * as well as by the caller — so updates always stay targeted. Each change writes
+ * a STATUS_CHANGED activity row.
  */
 export async function bulkUpdateCandidatesStatus(options: {
   status: CandidateStatus;
@@ -76,6 +77,10 @@ export async function bulkUpdateCandidatesStatus(options: {
   candidateNames: string[];
 }): Promise<BulkUpdateOutcome> {
   const { status, minScore, jobTitle, candidateNames } = options;
+
+  if (minScore === null && !jobTitle && candidateNames.length === 0) {
+    return { error: 'needs_filter' };
+  }
 
   let jobId: string | null = null;
   if (jobTitle) {

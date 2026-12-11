@@ -207,7 +207,10 @@ export async function POST(request: Request) {
       }
       const outcome = await bulkUpdateCandidatesStatus({ status: args.status, minScore, jobTitle, candidateNames });
       if ('error' in outcome) {
-        return JSON.stringify({ error: outcome.error, hint: `No job title contains "${jobTitle}". List or search jobs first.` });
+        const hint = outcome.error === 'needs_filter'
+          ? 'Provide minScore, jobTitle, or candidateNames so the update stays targeted.'
+          : `No job title contains "${jobTitle}". List or search jobs first.`;
+        return JSON.stringify({ error: outcome.error, hint });
       }
       steps.push({ tool: 'bulk_update_status', toStatus: args.status, updatedCount: outcome.updatedCount, minScore, jobTitle });
       bulkUpdates.push(outcome);
