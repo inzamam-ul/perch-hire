@@ -12,18 +12,23 @@ function scoreBadge(score: number | null) {
   return <span className={`badge ${cls}`}>{score}</span>;
 }
 
-export default async function ComparePage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
-  const { a, b } = await searchParams;
+export default async function ComparePage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string; role?: string }> }) {
+  const { a, b, role } = await searchParams;
 
-  const allCandidates = await prisma.candidate.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: 200,
-    select: { id: true, name: true, fileName: true, job: { select: { title: true } } },
-  });
+  const [allCandidates, jobs] = await Promise.all([
+    prisma.candidate.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      select: { id: true, name: true, fileName: true, job: { select: { title: true } } },
+    }),
+    prisma.job.findMany({ orderBy: { createdAt: 'desc' }, select: { id: true, title: true } }),
+  ]);
   const options = allCandidates.map((candidate) => ({
     id: candidate.id,
-    label: `${candidate.name || candidate.fileName} — ${candidate.job.title}`,
+    label: candidate.name || candidate.fileName,
+    jobTitle: candidate.job.title,
   }));
+  const roleJob = role ? jobs.find((job) => job.id === role) ?? null : null;
 
   const idsValid = Boolean(a && b && a !== b);
   const pair = idsValid
@@ -51,7 +56,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         {options.length < 2 ? (
           <div className="empty-state table-empty"><div className="empty-icon">◎</div><strong>Not enough candidates</strong><p>Upload at least two CVs to compare candidates.</p></div>
         ) : (
-          <ComparePicker candidates={options} initialA={a ?? ''} initialB={b ?? ''} />
+          <ComparePicker candidates={options} jobs={jobs} initialA={a ?? ''} initialB={b ?? ''} initialRole={roleJob?.id ?? ''} />
         )}
       </section>
 
@@ -113,6 +118,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
             secondId={second!.id}
             firstName={first!.name || first!.fileName}
             secondName={second!.name || second!.fileName}
+            roleJobId={roleJob?.id ?? null}
+            roleTitle={roleJob?.title ?? null}
           />
         </>
       )}

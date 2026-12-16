@@ -2987,3 +2987,39 @@ ul.tight {
     grid-template-columns: 1fr;
   }
 }
+/* Compare for a role */
+.compare-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 20px;
+}
+.compare-role-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+}
+.compare-role-select span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.compare-role-select select {
+  height: 38px;
+  padding: 0 36px 0 12px;
+  border: 1px solid #dfe4ec;
+  border-radius: 8px;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a94a5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  appearance: none;
+  -webkit-appearance: none;
+  color: #39445a;
+  font-size: 13px;
+}
+.compare-picker select optgroup {
+  font-weight: 700;
+  color: #39445a;
+}
