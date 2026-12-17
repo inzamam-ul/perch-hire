@@ -7,6 +7,7 @@ import { SearchBox } from '@/components/SearchBox';
 import { ApplicationImport } from '@/components/ApplicationImport';
 import { ScoreAllButton } from '@/components/ScoreAllButton';
 import { BulkRejectButton } from '@/components/BulkRejectButton';
+import { TABLE_PAGE_SIZE, TablePagination, parsePageParam } from '@/components/TablePagination';
 import { candidateStatusClass, candidateStatusLabel } from '@/lib/candidate-status';
 
 export const dynamic = 'force-dynamic';
@@ -17,28 +18,38 @@ function scoreBadge(score: number | null) {
   return <span className={`badge ${cls}`}>{score}</span>;
 }
 
-export default async function JobPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string }> }) {
   const { id } = await params;
-  const job = await prisma.job.findUnique({
-    where: { id },
-    include: {
-      candidates: {
-        orderBy: { score: { sort: 'desc', nulls: 'last' } },
-        select: {
-          id: true, fileName: true, name: true, skills: true, status: true,
-          yearsExp: true, score: true, summary: true,
+  const { page: rawPage } = await searchParams;
+  const totalCandidates = await prisma.candidate.count({ where: { jobId: id } });
+  const pageCount = Math.max(1, Math.ceil(totalCandidates / TABLE_PAGE_SIZE));
+  const page = Math.min(parsePageParam(rawPage), pageCount);
+  const candidateSelect = {
+    id: true, fileName: true, name: true, skills: true, status: true,
+    yearsExp: true, score: true, summary: true,
+  } as const;
+  const [job, candidates, unscoredCount, newCount] = await Promise.all([
+    prisma.job.findUnique({
+      where: { id },
+      include: {
+        applications: {
+          where: { candidate: null },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, name: true, email: true, fileName: true, createdAt: true },
         },
       },
-      applications: {
-        where: { candidate: null },
-        orderBy: { createdAt: 'desc' },
-        select: { id: true, name: true, email: true, fileName: true, createdAt: true },
-      },
-    },
-  });
+    }),
+    prisma.candidate.findMany({
+      where: { jobId: id },
+      orderBy: { score: { sort: 'desc', nulls: 'last' } },
+      skip: (page - 1) * TABLE_PAGE_SIZE,
+      take: TABLE_PAGE_SIZE,
+      select: candidateSelect,
+    }),
+    prisma.candidate.count({ where: { jobId: id, score: null } }),
+    prisma.candidate.count({ where: { jobId: id, status: CandidateStatus.NEW } }),
+  ]);
   if (!job) notFound();
-  const unscoredCount = job.candidates.filter((candidate) => candidate.score === null).length;
-  const newCount = job.candidates.filter((candidate) => candidate.status === CandidateStatus.NEW).length;
   const emailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
   return (
@@ -59,15 +70,15 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       </section>
 
       <section className="panel candidates-panel">
-        <div className="panel-heading"><div><p className="eyebrow">Candidates</p><h2>Candidate pipeline <span className="count">{job.candidates.length}</span></h2></div><div className="panel-actions"><ScoreAllButton jobId={job.id} unscoredCount={unscoredCount} /><BulkRejectButton jobId={job.id} newCount={newCount} emailConfigured={emailConfigured} /><Link href="/shortlist" className="secondary-button">View shortlist</Link></div></div>
-        {job.candidates.length === 0 && <div className="empty-state table-empty"><div className="empty-icon">◎</div><strong>No candidates yet</strong><p>Upload CV PDFs to begin AI screening.</p></div>}
-        {job.candidates.length > 0 && (
+        <div className="panel-heading"><div><p className="eyebrow">Candidates</p><h2>Candidate pipeline <span className="count">{totalCandidates}</span></h2></div><div className="panel-actions"><ScoreAllButton jobId={job.id} unscoredCount={unscoredCount} /><BulkRejectButton jobId={job.id} newCount={newCount} emailConfigured={emailConfigured} /><Link href="/shortlist" className="secondary-button">View shortlist</Link></div></div>
+        {totalCandidates === 0 && <div className="empty-state table-empty"><div className="empty-icon">◎</div><strong>No candidates yet</strong><p>Upload CV PDFs to begin AI screening.</p></div>}
+        {totalCandidates > 0 && (
           <div className="table-scroll"><table>
             <thead>
               <tr><th>Candidate</th><th>Stage</th><th>Skills</th><th>Experience</th><th>AI score</th><th></th></tr>
             </thead>
             <tbody>
-              {job.candidates.map((c) => (
+              {candidates.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <Link href={`/candidates/${c.id}`} className="candidate-name"><span className="candidate-avatar">{(c.name || c.fileName).charAt(0).toUpperCase()}</span><span><strong>{c.name || c.fileName}</strong>{c.summary && <small>{c.summary.slice(0, 72)}…</small>}</span></Link>
@@ -82,6 +93,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
             </tbody>
           </table></div>
         )}
+        <TablePagination page={page} pageCount={pageCount} total={totalCandidates} label="candidates" />
       </section>
     </div>
   );

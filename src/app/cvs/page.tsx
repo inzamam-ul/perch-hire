@@ -1,15 +1,19 @@
 import { prisma } from '@/lib/prisma';
 import { CvLibrary, type CvLibraryItem } from '@/components/CvLibrary';
+import { TABLE_PAGE_SIZE, parsePageParam } from '@/components/TablePagination';
 
 export const dynamic = 'force-dynamic';
 
-export default async function CvsPage() {
-  const [total, candidates] = await Promise.all([
-    prisma.candidate.count(),
-    prisma.candidate.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      select: {
+export default async function CvsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const { page: rawPage } = await searchParams;
+  const total = await prisma.candidate.count();
+  const pageCount = Math.max(1, Math.ceil(total / TABLE_PAGE_SIZE));
+  const page = Math.min(parsePageParam(rawPage), pageCount);
+  const candidates = await prisma.candidate.findMany({
+    orderBy: { createdAt: 'desc' },
+    skip: (page - 1) * TABLE_PAGE_SIZE,
+    take: TABLE_PAGE_SIZE,
+    select: {
         id: true,
         jobId: true,
         name: true,
@@ -19,9 +23,8 @@ export default async function CvsPage() {
         score: true,
         status: true,
         job: { select: { title: true } },
-      },
-    }),
-  ]);
+    },
+  });
   const items: CvLibraryItem[] = candidates.map((candidate) => ({
     id: candidate.id,
     jobId: candidate.jobId,
@@ -46,7 +49,7 @@ export default async function CvsPage() {
         </div>
         <span className="candidate-library-count">{total} CV{total === 1 ? '' : 's'}</span>
       </header>
-      <CvLibrary initialCandidates={items} totalCount={total} />
+      <CvLibrary initialCandidates={items} totalCount={total} initialPage={page} initialPageCount={pageCount} />
     </div>
   );
 }

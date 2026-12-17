@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { CandidateActivityType, CandidateStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
 import { candidateStatusClass, candidateStatusLabel } from '@/lib/candidate-status';
+import { TABLE_PAGE_SIZE, TablePagination, parsePageParam } from '@/components/TablePagination';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,22 +12,29 @@ function scoreBadge(score: number | null) {
   return <span className={`badge ${cls}`}>{score}</span>;
 }
 
-export default async function ShortlistPage() {
-  const candidates = await prisma.candidate.findMany({
-    where: {
-      OR: [
-        { status: CandidateStatus.SHORTLISTED },
-        {
-          activities: {
-            some: {
-              type: CandidateActivityType.STATUS_CHANGED,
-              toStatus: CandidateStatus.SHORTLISTED,
-            },
+export default async function ShortlistPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const { page: rawPage } = await searchParams;
+  const where = {
+    OR: [
+      { status: CandidateStatus.SHORTLISTED },
+      {
+        activities: {
+          some: {
+            type: CandidateActivityType.STATUS_CHANGED,
+            toStatus: CandidateStatus.SHORTLISTED,
           },
         },
-      ],
-    },
+      },
+    ],
+  };
+  const total = await prisma.candidate.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / TABLE_PAGE_SIZE));
+  const page = Math.min(parsePageParam(rawPage), pageCount);
+  const candidates = await prisma.candidate.findMany({
+    where,
     orderBy: [{ score: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+    skip: (page - 1) * TABLE_PAGE_SIZE,
+    take: TABLE_PAGE_SIZE,
     select: {
       id: true,
       fileName: true,
@@ -55,7 +63,7 @@ export default async function ShortlistPage() {
         <div className="panel-heading">
           <div>
             <p className="eyebrow">Selected candidates</p>
-            <h2>Shortlisted candidates <span className="count">{candidates.length}</span></h2>
+            <h2>Shortlisted candidates <span className="count">{total}</span></h2>
           </div>
         </div>
         {candidates.length === 0 ? (
@@ -92,6 +100,7 @@ export default async function ShortlistPage() {
             </table>
           </div>
         )}
+        <TablePagination page={page} pageCount={pageCount} total={total} label="candidates" />
       </section>
     </div>
   );

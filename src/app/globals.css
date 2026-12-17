@@ -3023,3 +3023,31 @@ ul.tight {
   font-weight: 700;
   color: #39445a;
 }
+
+/* Table pagination */
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+.table-pagination-info {
+  color: var(--muted);
+  font-size: 11px;
+}
+.table-pagination-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.table-pagination-nav .secondary-button {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+.table-pagination-nav .is-disabled {
+  opacity: 0.45;
+}

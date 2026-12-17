@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { CandidateStatus } from '@/generated/prisma/enums';
 import { candidateStatusClass, candidateStatusLabel } from '@/lib/candidate-status';
+import { TablePagination } from '@/components/TablePagination';
 
 export interface CvLibraryItem {
   id: string;
@@ -25,13 +26,24 @@ function scoreBadge(score: number | null) {
   return <span className={`badge ${cls}`}>{score}</span>;
 }
 
-export function CvLibrary({ initialCandidates, totalCount }: { initialCandidates: CvLibraryItem[]; totalCount: number }) {
+export function CvLibrary({ initialCandidates, totalCount, initialPage, initialPageCount }: {
+  initialCandidates: CvLibraryItem[];
+  totalCount: number;
+  initialPage: number;
+  initialPageCount: number;
+}) {
+  const RESULT_PAGE_SIZE = 10;
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CvLibraryItem[] | null>(null);
+  const [resultPage, setResultPage] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const visibleCandidates = results ?? initialCandidates;
+  const resultPageCount = results ? Math.max(1, Math.ceil(results.length / RESULT_PAGE_SIZE)) : 1;
+  const visibleResults = results
+    ? results.slice((resultPage - 1) * RESULT_PAGE_SIZE, resultPage * RESULT_PAGE_SIZE)
+    : null;
+  const visibleCandidates = visibleResults ?? initialCandidates;
 
   async function search(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,6 +61,7 @@ export function CvLibrary({ initialCandidates, totalCount }: { initialCandidates
       if (!response.ok) throw new Error(data?.error || `Search failed (${response.status})`);
       if (!Array.isArray(data?.results)) throw new Error('Search returned an invalid response');
       setResults(data.results);
+      setResultPage(1);
       setNotice(typeof data.notice === 'string' ? data.notice : '');
     } catch (err) {
       setResults(null);
@@ -62,6 +75,7 @@ export function CvLibrary({ initialCandidates, totalCount }: { initialCandidates
   function clearSearch() {
     setQuery('');
     setResults(null);
+    setResultPage(1);
     setError('');
     setNotice('');
   }
@@ -138,8 +152,26 @@ export function CvLibrary({ initialCandidates, totalCount }: { initialCandidates
             </table>
           </div>
         )}
-        {!results && totalCount > initialCandidates.length && (
-          <p className="cv-library-limit">Showing the latest {initialCandidates.length} of {totalCount} CVs. Use search to find matching candidates across the full library.</p>
+        {results ? (
+          resultPageCount > 1 && (
+            <div className="table-pagination">
+              <span className="table-pagination-info">Page {resultPage} of {resultPageCount} · {results.length} matches</span>
+              <div className="table-pagination-nav">
+                {resultPage > 1 ? (
+                  <button type="button" className="secondary-button" onClick={() => setResultPage(resultPage - 1)}>‹ Newer</button>
+                ) : (
+                  <span className="secondary-button is-disabled" aria-disabled="true">‹ Newer</span>
+                )}
+                {resultPage < resultPageCount ? (
+                  <button type="button" className="secondary-button" onClick={() => setResultPage(resultPage + 1)}>Older ›</button>
+                ) : (
+                  <span className="secondary-button is-disabled" aria-disabled="true">Older ›</span>
+                )}
+              </div>
+            </div>
+          )
+        ) : (
+          <TablePagination page={initialPage} pageCount={initialPageCount} total={totalCount} label="CVs" />
         )}
       </section>
     </>
